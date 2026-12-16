@@ -20,6 +20,19 @@ List items are preceded by an asterist (*).
 ** list_item_levl2
 
 
+Regex strings:
+Top section:
+r'^\{\{wiktionary(?:\|.*)?\}\}$(.*?)^\{\{toc\s*right\}\}$' | re.INGORECASE | re.MULTILINE
+Sentence containing double brackets:
+r'[^.?!\n]*\[\[.*?\]\].*?[.?!]'
+List item containing double curly braces:
+r'^\*\s\{\{((?P<left>.*?)\|(?P<right>.*?))\}\}'
+Wikitext heading format:
+r'=(.*?)='
+Debug lines:
+r'^.*#\s*debug\b\r?\n?'
+
+
 selection_tree keys:
 text_display: The text to display in the CLI.
 article_name: The article name to go to. Empty if not selectable.
@@ -82,3 +95,8 @@ START
       # Once history_stack is empty, user backed out of the initial screen;
       # loop naturally repeats back to the Search Prompt.
 END
+
+
+
+Notable disambiguations:
+Planet (dsiambiguation)
