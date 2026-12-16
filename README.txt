@@ -23,12 +23,14 @@ List items are preceded by an asterist (*).
 Regex strings:
 Top section:
 r'^\{\{wiktionary(?:\|.*)?\}\}$(.*?)^\{\{toc\s*right\}\}$' | re.INGORECASE | re.MULTILINE
-Sentence containing double brackets:
+Sentence containing double square brackets:
 r'[^.?!\n]*\[\[.*?\]\].*?[.?!]'
+Display text and article in double square brackets:
+r'\[\[(?P<article>.*?)(\|(?P<display>.*?))?\]\]'
 List item containing double curly braces:
 r'^\*\s\{\{((?P<left>.*?)\|(?P<right>.*?))\}\}'
 Wikitext heading format:
-r'=(.*?)='
+r'=+(.*?)='
 Debug lines:
 r'^.*#\s*debug\b\r?\n?'
 
