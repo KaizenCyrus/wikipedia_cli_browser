@@ -556,11 +556,17 @@ def build_selection_tree(wikitext: str) -> list:
         _selection_tree.append(("HEADING", 0, "top", ""))
         top_section = top_section.splitlines()
         for top_section_line in top_section:
-            _selection_tree.append(parse_line(top_section_line, True))
+            top_section_selection = parse_line(top_section_line, True)
+            if top_section_selection is None:
+                continue
+            _selection_tree.append(top_section_selection)
 
     toc_text = toc_text.splitlines()
     for toc_line in toc_text:
-        _selection_tree.append(parse_line(toc_line, False))
+        toc_selection = parse_line(toc_line, False)
+        if toc_selection is None:
+            continue
+        _selection_tree.append(toc_selection)
     
     return _selection_tree
 
