@@ -31,9 +31,9 @@ def build_menu_items(wikitext: str) -> list:
                 term = template_match.group("right")
 
                 if template_name == "look from":
-                    return f"All page titles beginning with {term}", article
+                    return f'All page titles beginning with "{term}"', article
                 elif template_name == "in title":
-                    return f"All page titles containing {term}", article
+                    return f'All page titles containing "{term}"', article
 
             if heading := re.search(r'=+(.*?)=', raw_text):
                 return heading.group(1), ""
@@ -147,13 +147,13 @@ def display_selection_screen(menu_items: list):
         formatted_id = f"[{item_id:>{id_width}}]"
 
         if node_type == "HEADING":
-            print((indent * depth) + display_text)
+            print(f'{(indent * depth)}== {display_text} ==')
             continue
         if node_type == "BULLET":
             if article:
-                print(f'{indent * depth}- {formatted_id} {display_text}')
+                print(f'{indent * depth}{formatted_id} {display_text}')
                 item_id += 1
             else:
-                print(f'{indent * depth}- {display_text}')
+                print(f'{indent * depth}{display_text}')
 
 display_selection_screen(menu_items)
