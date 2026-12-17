@@ -584,7 +584,6 @@ def display_selection_screen(_selection_tree: list):
         if _article:
             id += 1
     num_of_digits_of_max_id = len(str(id))
-    formatted_id = f"[{id:>{num_of_digits_of_max_id}}]"
 
     id = 1
     for branch in _selection_tree:
