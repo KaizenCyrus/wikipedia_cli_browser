@@ -448,6 +448,22 @@ tree = {
     }
 }
 
+content = """{{wiktionary|Ball|ball|balls}}
+A '''[[ball]]''' is a spherical round object with various uses.
+
+* [[Balls]].
+** [[balls|Even more balls]]
+Note: [[Balls (disamb)]]
+
+The [[ballz]] could refer to as:
+
+{{TOC right}}
+==Places==
+* [[Ball (crater)]], a crater on the Moon
+* [[Ball, Cornwall]], a hamlet in the north of Cornwall, England, UK
+* [[Ball, Louisiana]], a town in Rapides Parish, Louisiana, US
+* [[Balls (mountain range)]], a mountain range in Madera County, California, US"""
+
 def build_selection_tree(wikitext: str) -> list:
     """Translates parsed Wikitext lines into the selection_tree."""
 
@@ -498,21 +514,20 @@ def build_selection_tree(wikitext: str) -> list:
             return _depth
 
         line = line.strip()
-        if line is None:
+        if not line:
             return None
 
-        heading_depth = 0
-        depth = 0
+        inline_depth = 0
         if in_top_section:
-            sentence_with_dbl_squ_bracket_pattern = r'[^.?!\n]*(?P<dbl_squ_bracket>\[\[.*?\]\]).*?[.?!]'
+            sentence_with_dbl_squ_bracket_pattern = r'[^.?!\n]*(?P<dbl_squ_bracket>\[\[.*?\]\]).*?(?=[.?!:]|$)'
             sentence_with_dbl_squ_bracket_match = re.search(sentence_with_dbl_squ_bracket_pattern, line)
             if sentence_with_dbl_squ_bracket_match:
                 top_section_line = sentence_with_dbl_squ_bracket_match.group().strip()
                 node_type = "BULLET"
+                inline_depth = 1
                 if top_section_line.startswith('*'):
-                    top_section_line = top_section_line[1:].strip()
-                    depth = count_depth(line)
-                depth += 1
+                    top_section_line = top_section_line.lstrip("*").strip()
+                    inline_depth = count_depth(line)
                 display_text, article = extract_display_text_and_article(sentence_with_dbl_squ_bracket_match.group("dbl_squ_bracket"))
                 display_text = top_section_line.replace(
                     sentence_with_dbl_squ_bracket_match.group("dbl_squ_bracket"),
@@ -525,12 +540,11 @@ def build_selection_tree(wikitext: str) -> list:
         else:
             if line.startswith('=') and line.endswith('='):
                 node_type = "HEADING"
-                heading_depth = count_depth(line)
-                depth = heading_depth
+                inline_depth = count_depth(line)
 
             elif line.startswith('*'):
                 node_type = "BULLET"
-                depth = count_depth(line) + heading_depth
+                inline_depth = count_depth(line)
 
             else:
                 return None
@@ -538,7 +552,7 @@ def build_selection_tree(wikitext: str) -> list:
             display_text, article = extract_display_text_and_article(line)     
             display_text = clean_display_text(display_text)       
 
-        return (node_type, depth, display_text, article)
+        return (node_type, inline_depth, display_text, article)
 
     top_section_pattern = r'^\{\{wiktionary(?:\|.*)?\}\}$(.*?)^\{\{toc\s*right\}\}$'
     match = re.search(top_section_pattern, wikitext, re.DOTALL | re.IGNORECASE | re.MULTILINE)
