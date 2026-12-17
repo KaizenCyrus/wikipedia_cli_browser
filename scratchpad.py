@@ -1,8 +1,8 @@
 import json
 import re
 
-# with open('downloaded_article/ball_disambiguation.txt', 'r') as file:
-#     content = file.read()
+with open('downloaded_article/ball_disambiguation.txt', 'r') as file:
+    content = file.read()
 
 # print(json.dumps(build_selection_tree(content), indent=4))
 
@@ -448,22 +448,6 @@ tree = {
     }
 }
 
-content = """{{wiktionary|Ball|ball|balls}}
-A '''[[ball]]''' is a spherical round object with various uses.
-
-* [[Balls]].
-** [[balls|Even more balls]]
-Note: [[Balls (disamb)]]
-
-The [[ballz]] could refer to as:
-
-{{TOC right}}
-==Places==
-* [[Ball (crater)]], a crater on the Moon
-* [[Ball, Cornwall]], a hamlet in the north of Cornwall, England, UK
-* [[Ball, Louisiana]], a town in Rapides Parish, Louisiana, US
-* [[Balls (mountain range)]], a mountain range in Madera County, California, US"""
-
 def build_selection_tree(wikitext: str) -> list:
     """Translates parsed Wikitext lines into the selection_tree."""
 
@@ -586,5 +570,35 @@ def build_selection_tree(wikitext: str) -> list:
     return _selection_tree
 
 selection_tree = build_selection_tree(content)
-for branch in selection_tree:
-    print(branch)
+# for branch in selection_tree:
+#     print(branch)
+
+def display_selection_screen(_selection_tree: list):
+    if _selection_tree is None:
+        print("Error")
+
+    id = 1
+    indent = "  "
+    for branch in _selection_tree:
+        *rest, _article = branch
+        if _article:
+            id += 1
+    num_of_digits_of_max_id = len(str(id))
+    formatted_id = f"[{id:>{num_of_digits_of_max_id}}]"
+
+    id = 1
+    for branch in _selection_tree:
+        _node_type, _depth, _display_text, _article = branch
+        formatted_id = f"[{id:>{num_of_digits_of_max_id}}]"
+
+        if _node_type == "HEADING":
+            print((indent * _depth) + _display_text)
+            continue
+        if _node_type == "BULLET":
+            if _article:
+                print(f'{indent * _depth}- {formatted_id} {_display_text}')
+                id += 1
+            else:
+                print(f'{indent * _depth}- {_display_text}')
+
+display_selection_screen(selection_tree)
