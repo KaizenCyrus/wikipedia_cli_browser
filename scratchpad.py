@@ -1,8 +1,8 @@
 import json
 import re
 
-with open('downloaded_article/ball_disambiguation.txt', 'r') as file:
-    content = file.read()
+# with open('downloaded_article/ball_disambiguation.txt', 'r') as file:
+#     content = file.read()
 
 # print(json.dumps(build_selection_tree(content), indent=4))
 
@@ -470,9 +470,7 @@ def build_selection_tree(wikitext: str) -> list:
     def parse_line(line: str, in_top_section: bool) -> tuple[str, int, str, str]:
 
         def clean_display_text(unclean_display_text: str) -> str:
-            clean_text = re.sub(r"'{2,5}", "", unclean_display_text)
-
-            return clean_text.strip()
+            return re.sub(r"'{2,5}", "", unclean_display_text).strip()
         
         def extract_display_text_and_article(raw_text: str) -> tuple[str, str]:
 
@@ -565,22 +563,25 @@ def build_selection_tree(wikitext: str) -> list:
         toc_text = wikitext
 
     _selection_tree = []
+    current_depth = 0
 
+    sections = []
     if top_section:
         _selection_tree.append(("HEADING", 0, "top", ""))
-        top_section = top_section.splitlines()
-        for top_section_line in top_section:
-            top_section_selection = parse_line(top_section_line, True)
-            if top_section_selection is None:
-                continue
-            _selection_tree.append(top_section_selection)
+        sections.append((top_section, True))
+    sections.append((toc_text, False))
 
-    toc_text = toc_text.splitlines()
-    for toc_line in toc_text:
-        toc_selection = parse_line(toc_line, False)
-        if toc_selection is None:
-            continue
-        _selection_tree.append(toc_selection)
+    for text_block, is_top in sections:
+        for line in text_block.splitlines():
+            parsed = parse_line(line, is_top)
+            if parsed is None:
+                continue
+            node_type, depth, *rest = parsed
+            if node_type == "HEADING":
+                current_depth = depth
+            if node_type == "BULLET":
+                depth += current_depth
+            _selection_tree.append((node_type, depth, *rest))
     
     return _selection_tree
 
