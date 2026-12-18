@@ -268,8 +268,7 @@ def main():
             query_json = json.loads(query_response.text)
             query_result = resolve_search_target(user_article_search, query_json)
 
-            # DEBUG
-            print(query_result)
+            print(query_result) # DEBUG
 
             if not query_result:
                 print("Something went wrong")
@@ -288,9 +287,8 @@ def main():
         while history_stack:
             current_screen = history_stack[-1]
 
-            # DEBUG
-            screen_type, screen_title = current_screen
-            print(history_stack, current_screen)
+            screen_type, screen_title = current_screen # DEBUG
+            print(history_stack, current_screen) # DEBUG
 
             match screen_type:
                 case "DISAMB":
@@ -401,8 +399,7 @@ def main():
                         query_json = json.loads(query_response.text)
                         query_result = resolve_search_target(user_article_search, query_json)
 
-                        # DEBUG
-                        print(query_result)
+                        print(query_result) # DEBUG
 
                         if not query_result:
                             print("Something went wrong")
