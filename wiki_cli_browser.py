@@ -434,7 +434,7 @@ def main():
                         print("History emptied")
                         break
 
-                    selected_from_list = selection_list[disamb_page_article_selection-1]
+                    selected_from_list = selection_list[disamb_page_article_selection - 1]
                     print(f"Chosen number is {disamb_page_article_selection}: {selected_from_list}")
 
                     try:
