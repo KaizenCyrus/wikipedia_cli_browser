@@ -476,42 +476,52 @@ def main():
                     wikitext_clean = clean_wikitext(wikitext)
                     print(wikitext_clean, end="\n\n")
 
-                    user_article_search = input("Enter the Wikipedia page title (case sensitive): ")
-                    if user_article_search.strip() == "":
-                        break
-                    elif article_title and user_article_search.strip() == '__save__':
-                        article_filename = filename_friendly(article_title) + ".txt"
-                        with open(f'downloaded_article/{article_filename}', 'w', encoding='utf-8') as file:
-                            file.write(wikitext_clean)
-                        print(f"{article_filename} created!")
-                    elif user_article_search.strip().lower() == "_back":
-                        history_stack.pop()
-                        print(f"Returning to {history_stack[-1]}")
-                        continue
+                    while True:
+                        user_article_search = input("Enter the Wikipedia page title (case sensitive): ")
+                        cmd = user_article_search.strip()
 
-                    SEARCH_PARAMS["gsrsearch"] = user_article_search
-                    query_response = requests.get(api_url, headers=custom_headers, params=SEARCH_PARAMS)
-            
-                    if query_response.status_code == 200:
+                        if cmd == "":
+                            history_stack.clear()
+                            break
+                        if cmd == "__save__":
+                            article_filename = filename_friendly(article_title) + '.txt'
+                            with open(f'downloaded_article/{article_filename}', 'w', encoding='utf-8') as file:
+                                file.write(wikitext_clean)
+                            print(f"{article_filename} created!")
+                            continue
+                        if cmd.lower() == "_back":
+                            history_stack.pop()
+                            if not history_stack:
+                                print("Starting from the beginning")
+                            else:
+                                print(f"Returning to {history_stack[-1]}")
+                            break
+
                         print("Searching...")
-                        query_json = json.loads(query_response.text)
-                        query_result = resolve_search_target(user_article_search, query_json)
+                        try:
+                            query_json = fetch_json(
+                                API_URL,
+                                {**SEARCH_PARAMS, "gsrsearch": user_article_search}
+                            )
+                        except RateLimitError as e:
+                            print(f'Rate limit reached: {e}')
+                            history_stack.clear()
+                            break
+                        except (requests.RequestException, ValueError, RuntimeError) as e:
+                            print(f"Search failed: {e}")
+                            continue
 
-                        print(query_result) # DEBUG
+                        query_result = resolve_search_target(user_article_search, query_json)
+                        print(query_result) # debug
 
                         if not query_result:
-                            print("Something went wrong")
+                            print("No results found.")
                             continue
-                        
-                        match query_result[0]:
-                            case "DISAMB":
-                                print(f"Disambiguation page found: {query_result[1]}")
-                                history_stack.append(query_result)
-                            case "ARTICLE":
-                                history_stack.append(query_result)
-                    else:
-                        print(f'Something went wrong: {query_response.status_code}')
-                        continue
+
+                        if query_result[0] == "DISAMB":
+                            print(f"Disambiguation page found: {query_result[1]}")
+                        history_stack.append(query_result)
+                        break
 
         if exit:
             history_stack = []
