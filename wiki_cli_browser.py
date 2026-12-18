@@ -1,14 +1,22 @@
+import os
+import time
 import requests
 import json
 import re
 import unicodedata
+from dotenv import load_dotenv
 from copy import deepcopy
 from bs4 import BeautifulSoup
 from urllib.parse import quote
 
-api_url = 'https://en.wikipedia.org/w/api.php'
-custom_headers = {
-    "User-Agent": 'MyLearningScript'
+load_dotenv()
+contact_email = os.getenv("MY_EMAIL")
+if not contact_email:
+    raise RuntimeError("MY_EMAIL is not configured. Please check your .env file.")
+
+API_URL = 'https://en.wikipedia.org/w/api.php'
+CUSTOM_HEADERS = {
+    "User-Agent": f"WikiCLIBrowser/0.1 ({contact_email}) python-requests/{requests.__version__}"
 }
 
 """ For getting the top 5 search results """
