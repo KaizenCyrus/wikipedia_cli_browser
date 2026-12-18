@@ -419,7 +419,7 @@ def main():
 
                         disamb_page_article_selection = int(disamb_page_article_selection)
                                             
-                        if disamb_page_article_selection < 1 or num_of_selections <= disamb_page_article_selection:
+                        if disamb_page_article_selection < 1 or disamb_page_article_selection > num_of_selections:
                             print(f"{disamb_page_article_selection} is out of bound! Only enter from 1 to {num_of_selections}.")
                             continue
 
