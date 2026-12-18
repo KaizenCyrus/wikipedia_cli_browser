@@ -93,161 +93,162 @@ def clean_wikitext(wikitext: str) -> str:
 
     return wikitext_clean
 
-def build_selection_tree(wikitext: str) -> dict:
-    """Translates parsed Wikitext lines into the nested selection_tree."""
+def build_menu_items(wikitext: str) -> list:
+    """Translates parsed Wikitext lines into the selection_tree."""
 
-    def parse_line(line: str, in_top_section: bool = False) -> tuple[str, int, str, str] | None:
-        """
-        Parses a line of Wikitext into (node_type, level, display_text, article_name).
-        Returns None for lines that should be excluded from selection_tree.
-        """
+    def parse_line(line: str, in_top_section: bool) -> tuple[str, int, str, str]:
 
-        def extract_text_and_article(raw_text: str) -> tuple[str, str]:
-            """
-            Extracts the target article name (left of pipe) and builds clean
-            display text (retaining right of pipe and stripping Wikitext markup).
-            """
-            link_match = re.search(r"\[\[([^|\]]+)(?:\|([^\]]+))?\]\]", raw_text)
-            article_name = link_match.group(1).strip() if link_match else ""
-            if article_name.startswith(":"):
-                article_name = article_name.lstrip(":")
+        def clean_display_text(text: str) -> str:
+            return re.sub(r"'{2,5}", "", text).strip()
+        
+        def extract_display_text_and_article(raw_text: str) -> tuple[str, str]:
 
-            display_text = re.sub(r"\[\[[^|\]]+\|([^\]]+)\]\]", r"\1", raw_text)
-            display_text = display_text.replace("[[", "").replace("]]", "")
+            if link_match := re.search(r'\[\[(?P<article>.*?)(?:\|(?P<display>.*?))?\]\]', raw_text):
+                article = link_match.group("article")
+                display = link_match.group("display") or article
+                display = raw_text.replace(
+                    link_match.group(),
+                    clean_display_text(display)
+                )
+                return display.lstrip("*").strip(), article
 
-            display_text = display_text.replace("'''", "").replace("''", "").strip()
+            if template_match := re.search(r'^\*\s\{\{((?P<left>.*?)\|(?P<right>.*?))\}\}', raw_text):
+                article = template_match.group(1)
+                template_name = template_match.group("left")
+                term = template_match.group("right")
 
-            return display_text, article_name
+                if template_name == "look from":
+                    return f'All page titles beginning with "{term}"', article
+                elif template_name == "in title":
+                    return f'All page titles containing "{term}"', article
+
+            if heading := re.search(r'=+(.*?)=', raw_text):
+                return heading.group(1), ""
+
+        def count_depth(raw_text: str) -> int:
+
+            count = 0
+            for ch in raw_text:
+                if ch == raw_text[0]:
+                    count += 1
+                else:
+                    break
+
+            if raw_text[0] == "=":
+                depth = count - 2
+            elif raw_text[0] == "*":
+                depth = count
+            return depth
 
         line = line.strip()
         if not line:
             return None
 
-        # 1. Headings (e.g., ==Places==, ===Music===)
-        if line.startswith("=") and line.endswith("="):
-            level = len(line) - len(line.lstrip("="))
-            display_text = line.strip("= ").strip()
-            return ("heading", level, display_text, "")
-
-        # 2. Bullet points (e.g., * [[Baseball (ball)]], ** [[Ball (baseball statistics)]])
-        if line.startswith("*"):
-            if "{{" in line and "}}" in line:
+        relative_depth = 0
+        if in_top_section:
+            top_link_pattern = r'[^.?!\n]*(?P<dbl_squ_bracket>\[\[.*?\]\]).*?(?=[.?!:]|$)'
+            top_line_match = re.search(top_link_pattern, line)
+            if top_line_match:
+                top_section_line = top_line_match.group().strip()
+                node_type = "BULLET"
+                relative_depth = 1
+                if top_section_line.startswith('*'):
+                    top_section_line = top_section_line.lstrip("*").strip()
+                    relative_depth = count_depth(line)
+                display_text, article = extract_display_text_and_article(top_line_match.group("dbl_squ_bracket"))
+                display_text = top_section_line.replace(
+                    top_line_match.group("dbl_squ_bracket"),
+                    display_text
+                )
+                display_text = clean_display_text(display_text)
+            else:
                 return None
 
-            level = len(line) - len(line.lstrip("*"))
-            raw_text = line.lstrip("* ").strip()
-            display_text, article_name = extract_text_and_article(raw_text)
-            return ("bullet", level, display_text, article_name)
+        else:
+            if line.startswith('=') and line.endswith('='):
+                node_type = "HEADING"
+                relative_depth = count_depth(line)  
+                display_text, article = extract_display_text_and_article(line)     
+                display_text = clean_display_text(display_text)      
 
-        if in_top_section and "[[" in line and "]]" in line:
-            display_text, article_name = extract_text_and_article(line)
-            return ("top_item", 1, display_text, article_name)
+            elif line.startswith('*'):
+                node_type = "BULLET"
+                relative_depth = count_depth(line)
 
-        return None
-    
-    _selection_tree = {}
+                link_pattern = r'\[\[.+?\]\]|\{\{.+?\|.+?\}\}'
+                link_match = re.search(link_pattern, line)
+                if link_match:
+                    display_text, article = extract_display_text_and_article(line)     
+                    display_text = clean_display_text(display_text)  
+                else:
+                    article = ""
+                    display_text = clean_display_text(line).lstrip("*").strip()
 
-    heading_stack = [(0, _selection_tree)]
-    bullet_stack = []
-    in_top_section = False
-
-    for raw_line in wikitext.splitlines():
-        stripped = raw_line.strip()
-
-        if re.match(r"^\{\{\s*wiktionary\b.*?\}\}$", stripped, re.IGNORECASE):
-            in_top_section = True
-            continue
-
-        if re.match(r"^\{\{\s*toc\s*right\s*\}\}$", stripped, re.IGNORECASE):
-            in_top_section = False
-            continue
-
-        parsed = parse_line(stripped, in_top_section=in_top_section)
-        if not parsed:
-            continue
-
-        node_type, level, display_text, article_name = parsed
-
-        if node_type == "heading" and in_top_section:
-            in_top_section = False
-
-        new_node = {
-            "article_name": article_name,
-            "subitems": {},
-        }
-
-        if node_type == "top_item":
-            if "top" not in _selection_tree:
-                _selection_tree["top"] = {
-                    "article_name": "",
-                    "subitems": {},
-                }
-            _selection_tree["top"]["subitems"][display_text] = new_node
-
-        elif node_type == "heading":
-            while heading_stack[-1][0] >= level:
-                heading_stack.pop()
-
-            parent_subitems = heading_stack[-1][1]
-            parent_subitems[display_text] = new_node
-
-            heading_stack.append((level, new_node["subitems"]))
-            bullet_stack.clear()
-
-        elif node_type == "bullet":
-            while bullet_stack and bullet_stack[-1][0] >= level:
-                bullet_stack.pop()
-
-            if bullet_stack:
-                parent_subitems = bullet_stack[-1][1]
             else:
-                parent_subitems = heading_stack[-1][1]
+                return None 
 
-            parent_subitems[display_text] = new_node
-            bullet_stack.append((level, new_node["subitems"]))
+        return (node_type, relative_depth, display_text, article)
 
-    return _selection_tree
+    top_section_pattern = r'^\{\{wiktionary(?:\|.*)?\}\}$(.*?)^\{\{toc\s*right\}\}$'
+    match = re.search(top_section_pattern, wikitext, re.DOTALL | re.IGNORECASE | re.MULTILINE)
 
-def build_selection_list(_selection_tree, _selection_list=None) -> list:
-    if _selection_list is None:
-        _selection_list = []
+    if match:
+        top_section = match.group()
+        toc_text = wikitext[match.end():]
+    else:
+        top_section = ""
+        toc_text = wikitext
 
-    for _, details in _selection_tree.items():
-        if details["article_name"]:
-            _selection_list.append(details["article_name"])
-        if details["subitems"]:
-            build_selection_list(details["subitems"], _selection_list)
+    menu_items = []
+    heading_depth = 0
 
-    return _selection_list
+    sections = []
+    if top_section:
+        menu_items.append(("HEADING", 0, "top", ""))
+        sections.append((top_section, True))
+    sections.append((toc_text, False))
 
-def display_selection_screen(_selection_tree, _selection_list, depth=0, id=None, num_of_digits_of_max_id=None):
-    if not _selection_tree or not _selection_list:
+    for text_block, is_top in sections:
+        for line in text_block.splitlines():
+            parsed = parse_line(line, is_top)
+            if parsed is None:
+                continue
+            node_type, depth, *rest = parsed
+            if node_type == "HEADING":
+                heading_depth = depth
+            if node_type == "BULLET":
+                depth += heading_depth
+            menu_items.append((node_type, depth, *rest))
+    
+    return menu_items
+
+def display_selection_screen(menu_items: list):
+    if not menu_items:
         print("Error")
         return None
 
-    if id is None:
-        id = [1]
-    
-    if num_of_digits_of_max_id is None:
-        num_of_digits_of_max_id = len(str(len(_selection_list)))
-    
-    for key, details in _selection_tree.items():
-        article_name, subitems = details.values()
-        formatted_id = f"[{id[0]:>{num_of_digits_of_max_id}}]"
+    item_id = 0
+    indent = "  "
+    for branch in menu_items:
+        *_, article = branch
+        if article:
+            item_id += 1
+    id_width = len(str(item_id))
 
-        # Heading or subheading
-        if not article_name:
-            if depth == 0:
-                print(f"=== {key} ===")
+    item_id = 1
+    for branch in menu_items:
+        node_type, depth, display_text, article = branch
+        formatted_id = f"[{item_id:>{id_width}}]"
+
+        if node_type == "HEADING":
+            print(f'{(indent * depth)}== {display_text} ==')
+            continue
+        if node_type == "BULLET":
+            if article:
+                print(f'{indent * depth}- {formatted_id} {display_text}')
+                item_id += 1
             else:
-                print(f"{"  " * depth}{key}:")
-        # Selectable item
-        else:
-            print(f"{"  " * depth}{formatted_id} {key}")
-            id[0] += 1
-        
-        if subitems:
-            display_selection_screen(subitems, _selection_list, depth+1, id, num_of_digits_of_max_id)
+                print(f'{indent * depth}- {display_text}')
 
 def main():
     exit = False
@@ -298,10 +299,11 @@ def main():
                     disamb_json = json.loads(disamb_response.text)
                     disamb_wikitext = disamb_json["parse"]["wikitext"]["*"]
                     wikitext_clean = clean_wikitext(disamb_wikitext)
-                    selection_tree = build_selection_tree(wikitext_clean)
-                    selection_list = build_selection_list(selection_tree)
+                    print(wikitext_clean) # debug
+                    menu_items = build_menu_items(wikitext_clean)
+                    selection_list = [article for *_, article in menu_items if article]
                     num_of_selections = len(selection_list)
-                    display_selection_screen(selection_tree, selection_list)
+                    display_selection_screen(menu_items)
                     print()
 
                     while True:
