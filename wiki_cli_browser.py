@@ -336,29 +336,29 @@ def main():
 
         history_stack = []
 
-        SEARCH_PARAMS["gsrsearch"] = user_article_search
-        query_response = requests.get(api_url, headers=custom_headers, params=SEARCH_PARAMS)
-
-        if query_response.status_code == 200:
-            print("Searching...")
-            query_json = json.loads(query_response.text)
-            query_result = resolve_search_target(user_article_search, query_json)
-
-            print(query_result) # DEBUG
-
-            if not query_result:
-                print("Something went wrong")
-                continue
-
-            match query_result[0]:
-                case "DISAMB":
-                    print(f"Disambiguation page found: {query_result[1]}")
-                    history_stack.append(query_result)
-                case "ARTICLE":
-                    history_stack.append(query_result)
-        else:
-            print(f'Something went wrong: {query_response.status_code}')
+        print("Searching...")
+        try:
+            query_json = fetch_json(
+                API_URL,
+                {**SEARCH_PARAMS, "gsrsearch": user_article_search}
+            )
+        except RateLimitError as e:
+            print(f'Rate limit reached: {e}')
             continue
+        except (requests.RequestException, ValueError, RuntimeError) as e:
+            print(f'Search failed: {e}')
+            continue
+
+        query_result = resolve_search_target(user_article_search, query_json)
+        print(query_result) # DEBUG
+
+        if not query_result:
+            print("No results found.")
+            continue
+
+        if query_result[0] == "DISAMB":
+            print(f'Disambiguation page found: {query_result[1]}')
+        history_stack.append(query_result)
 
         while history_stack:
             current_screen = history_stack[-1]
@@ -368,9 +368,18 @@ def main():
 
             match screen_type:
                 case "DISAMB":
-                    WIKITEXT_PARAMS["page"] = screen_title
-                    disamb_response = requests.get(api_url, headers=custom_headers, params=WIKITEXT_PARAMS)
-                    disamb_json = json.loads(disamb_response.text)
+                    try:
+                        disamb_json = fetch_json(
+                            API_URL,
+                            {**WIKITEXT_PARAMS, "page": screen_title}
+                        )
+                    except RateLimitError as e:
+                        print(f'Rate limit reached: {e}')
+                        break
+                    except (requests.RequestException, ValueError, RuntimeError) as e:
+                        print(f"Could not load '{screen_title}': {e}")
+                        break
+
                     disamb_wikitext = disamb_json["parse"]["wikitext"]["*"]
                     wikitext_clean = clean_wikitext(disamb_wikitext)
                     print(wikitext_clean) # debug
@@ -426,9 +435,18 @@ def main():
                     selected_from_list = selection_list[disamb_page_article_selection-1]
                     print(f"Chosen number is {disamb_page_article_selection}: {selected_from_list}")
 
-                    PAGE_META_PARAMS["titles"] = selected_from_list
-                    selection_response = requests.get(api_url, headers=custom_headers, params=PAGE_META_PARAMS)
-                    selection_json = json.loads(selection_response.text)
+                    try:
+                        selection_json = fetch_json(
+                            API_URL,
+                            {**PAGE_META_PARAMS, "titles": selected_from_list}
+                        )
+                    except RateLimitError as e:
+                        print(f'Rate limit reached: {e}')
+                        break
+                    except (requests.RequestException, ValueError, RuntimeError) as e:
+                        print(f"Could not load '{selected_from_list}': {e}")
+                        break
+
                     selection_search_result = resolve_search_target(selected_from_list, selection_json)
 
                     # DEBUG
@@ -440,19 +458,23 @@ def main():
                         print("Something went wrong")
 
                 case "ARTICLE":
-                    WIKITEXT_PARAMS["page"] = screen_title
-                    article_response = requests.get(api_url, headers=custom_headers, params=WIKITEXT_PARAMS)
-            
-                    if article_response.status_code == 200:
-                        json_data = json.loads(article_response.text)
-                        article_title = json_data["parse"]["title"]
-                        print(f"ARTICLE TITLE: {article_title}")
-                        wikitext = json_data["parse"]["wikitext"]["*"]
-                        wikitext_clean = clean_wikitext(wikitext)
-                        print(wikitext_clean, end="\n\n")
-                    else:
-                        print(f'Something went wrong: {article_response.status_code}')
-                        continue
+                    try:
+                        json_data = fetch_json(
+                            API_URL,
+                            {**WIKITEXT_PARAMS, "page": screen_title}
+                        )
+                    except RateLimitError as e:
+                        print(f'Rate limit reached: {e}')
+                        break
+                    except (requests.RequestException, ValueError, RuntimeError) as e:
+                        print(f"Could not load '{screen_title}': {e}")
+                        break
+
+                    article_title = json_data["parse"]["title"]
+                    print(f"ARTICLE TITLE: {article_title}")
+                    wikitext = json_data["parse"]["wikitext"]["*"]
+                    wikitext_clean = clean_wikitext(wikitext)
+                    print(wikitext_clean, end="\n\n")
 
                     user_article_search = input("Enter the Wikipedia page title (case sensitive): ")
                     if user_article_search.strip() == "":
