@@ -18,6 +18,21 @@ API_URL = 'https://en.wikipedia.org/w/api.php'
 CUSTOM_HEADERS = {
     "User-Agent": f"WikiCLIBrowser/0.1 ({contact_email}) python-requests/{requests.__version__}"
 }
+MIN_REQUEST_INTERVAL = 1.0
+DEFAULT_TIMEOUT = (5, 15)
+
+_last_request_time: float | None = None
+_blocked_until: float | None = None
+
+session = requests.Session()
+session.headers.update(CUSTOM_HEADERS)
+
+class RateLimitError(Exception):
+    """For 429 status code"""
+
+    def __init__(self, message: str, retry_after: float | None = None):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 """ For getting the top 5 search results """
 SEARCH_PARAMS = {
@@ -43,13 +58,66 @@ PAGE_META_PARAMS = {
     "redirects": 1
 }
 
-
 def is_number(value):
     try:
         float(value)
         return True
     except ValueError:
         return False
+
+def _parse_retry_after(header_value: str | None) -> float | None:
+    if not header_value:
+        return None
+    try:
+        seconds = float(header_value)
+    except ValueError:
+        return None
+    return max(0.0, seconds)
+
+def fetch_json(url: str, params: dict, timeout: float | tuple[float, float] = DEFAULT_TIMEOUT):
+    global _last_request_time, _blocked_until
+
+    now = time.monotonic()
+    if _blocked_until is not None and now < _blocked_until:
+        remaining = _blocked_until - now
+        raise RateLimitError(
+            f'Cooldown active. Wait {remaining:.0f}s before retrying.',
+            retry_after=remaining
+        )
+
+    if _last_request_time is not None:
+        elapsed = now - _last_request_time
+        wait = MIN_REQUEST_INTERVAL - elapsed
+        if wait > 0:
+            time.sleep(wait)
+
+    _last_request_time = time.monotonic()
+
+    response = session.get(url, params=params, timeout=timeout)
+
+    if response.status_code == 429:
+        raw_retry = response.headers.get("Retry-After")
+        retry_after = _parse_retry_after(raw_retry)
+        if retry_after is not None:
+            _blocked_until = time.monotonic() + retry_after
+        raise RateLimitError(
+            f'HTTP 429 Too Many Requests (Retry-After: {raw_retry})',
+            retry_after=retry_after
+        )
+
+    response.raise_for_status()
+
+    try:
+        data = response.json()
+    except ValueError as e:
+        preview = response.text[:200].replace("\n", " ")
+        raise ValueError(f'Expected JSON, got: {preview!r}') from e
+
+    if isinstance(dict, data) and "error" in data:
+        err = data["error"]
+        raise RuntimeError(f"API error ({err.get('code')}): {err.get('info')}")
+
+    return data
 
 def filename_friendly(text: str):
     text = unicodedata.normalize('NFKD', text)
