@@ -113,7 +113,7 @@ def fetch_json(url: str, params: dict, timeout: float | tuple[float, float] = DE
         preview = response.text[:200].replace("\n", " ")
         raise ValueError(f'Expected JSON, got: {preview!r}') from e
 
-    if isinstance(dict, data) and "error" in data:
+    if isinstance(data, dict) and "error" in data:
         err = data["error"]
         raise RuntimeError(f"API error ({err.get('code')}): {err.get('info')}")
 
