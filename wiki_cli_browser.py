@@ -397,9 +397,9 @@ def main():
                             exit = True
                             break
 
-                        elif query_result and disamb_page_article_selection.strip() == '__save__':
-                            article_filename = filename_friendly(query_result) + ".txt"
-                            with open(f'downloaded_article/{article_filename}', 'w', encoding='utf-8') as file:
+                        elif disamb_page_article_selection.strip() == "__save__":
+                            article_filename = filename_friendly(screen_title) + ".txt"
+                            with open(f"downloaded_article/{article_filename}", "w", encoding="utf-8") as file:
                                 file.write(wikitext_clean)
                             print(f"{article_filename} created!")
                             continue
