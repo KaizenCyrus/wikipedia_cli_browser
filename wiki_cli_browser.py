@@ -426,9 +426,11 @@ def main():
                         break
 
                     if back:
+                        back = False
                         continue
                     if exit:
                         history_stack = []
+                        exit = False
                         print("History emptied")
                         break
 
@@ -448,9 +450,7 @@ def main():
                         break
 
                     selection_search_result = resolve_search_target(selected_from_list, selection_json)
-
-                    # DEBUG
-                    print(query_result)
+                    print(selection_search_result) # DEBUG
 
                     if selection_search_result:
                         history_stack.append(selection_search_result)
