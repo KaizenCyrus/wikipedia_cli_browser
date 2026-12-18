@@ -170,7 +170,7 @@ def clean_wikitext(wikitext: str) -> str:
     return wikitext_clean
 
 def build_menu_items(wikitext: str) -> list:
-    """Translates parsed Wikitext lines into the selection_tree."""
+    """Translates parsed Wikitext lines into the menu_items."""
 
     def parse_line(line: str, in_top_section: bool) -> tuple[str, int, str, str]:
 
